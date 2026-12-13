@@ -5,11 +5,23 @@ export type Rng = () => number;
 /** The value as the player sees it. All comparisons use this, so 1.234 vs 1.231 shown as "1.23" never meet. */
 export const shown = (value: number, decimals: number): number => Number(value.toFixed(decimals));
 
-/** How far apart two numbers are, as bigger / smaller. Bigger gap = easier question. */
+/** How far apart two numbers are, as bigger / smaller. */
 export const gap = (a: number, b: number): number => {
   const lo = Math.min(a, b);
   return lo <= 0 ? Infinity : Math.max(a, b) / lo;
 };
+
+/**
+ * Where each shown value sits in its stat, from 0 (lowest) to 1 (highest).
+ * Difficulty is the distance between two cards in this ranking, not the ratio of their numbers:
+ * ratios don't work for tightly bunched stats (K/D 0.8-1.35, headshot % 18-36), and the ranking
+ * means the same thing for every stat. 0.5 apart = easy; 0.05 apart = a close call.
+ */
+export function ranks(values: number[]): Map<number, number> {
+  const sorted = [...new Set(values)].sort((x, y) => x - y);
+  const n = Math.max(sorted.length - 1, 1);
+  return new Map(sorted.map((v, i) => [v, i / n]));
+}
 
 const pickOne = <T>(items: T[], rng: Rng): T => items[Math.floor(rng() * items.length)];
 
@@ -43,6 +55,7 @@ export class Dealer {
   next!: Card;
   readonly used = new Set<string>();
   private readonly pools = new Map<string, Card[]>();
+  private readonly rankOf = new Map<string, Map<number, number>>();
 
   constructor(
     deck: Deck,
@@ -54,7 +67,10 @@ export class Dealer {
     for (const s of deck.stats.filter((s) => s.title === title)) {
       const cards = deck.cards.filter((c) => c.stat === s.id && c.value > 0);
       const distinct = new Set(cards.map((c) => shown(c.value, s.decimals)));
-      if (distinct.size >= cfg.minCardsPerStat) this.pools.set(s.id, cards);
+      if (distinct.size >= cfg.minCardsPerStat) {
+        this.pools.set(s.id, cards);
+        this.rankOf.set(s.id, ranks([...distinct]));
+      }
     }
     this.playable = deck.stats.filter((s) => this.pools.has(s.id));
     if (this.playable.length === 0) throw new Error(`No playable stats for ${title}`);
@@ -108,19 +124,45 @@ export class Dealer {
     return notRecent.length >= 3 ? notRecent : cards;
   }
 
+  /** Distance between two cards in this stat's ranking, 0..1. */
+  spread(a: Card, b: Card): number {
+    const r = this.rankOf.get(this.stat.id)!;
+    const d = this.stat.decimals;
+    return Math.abs(r.get(shown(a.value, d))! - r.get(shown(b.value, d))!);
+  }
+
+  /**
+   * Picks the hidden card.
+   *
+   * Direction first, as a fair coin flip. Without that, chained cards alternate: after a "higher"
+   * the anchor ranks high, so almost every card far enough away is lower again. If the chosen
+   * direction has no card at this difficulty (the anchor is near the top or bottom), it flips.
+   *
+   * The difficulty band (a spread in the ranking) comes from the tier, but now and then
+   * (cfg.closeCallChance) a question borrows a harder tier's band, so close calls also turn up early.
+   */
   private pickNext(tier: number): Card {
     const d = this.stat.decimals;
     const a = shown(this.anchor.value, d);
-    const [lo, hi] = this.cfg.gaps[Math.min(tier, this.cfg.gaps.length - 1)];
+    const last = this.cfg.gaps.length - 1;
+    let t = Math.min(tier, last);
+    if (t < last && this.rng() < this.cfg.closeCallChance) t = Math.min(last, t + 2 + Math.floor(this.rng() * 2));
+    const [lo, hi] = this.cfg.gaps[t];
+
     const legal = this.pool().filter((c) => c.id !== this.anchor.id && shown(c.value, d) !== a);
     let free = legal.filter((c) => !this.used.has(c.id));
     if (free.length === 0) free = legal; // pool exhausted: allow repeats rather than stall
     free = this.prefer(free);
-    const g = (c: Card) => gap(a, shown(c.value, d));
-    const inBand = free.filter((c) => g(c) >= lo && g(c) <= hi);
-    const choices = inBand.length
-      ? inBand
-      : [...free].sort((x, y) => Math.abs(g(x) - lo) - Math.abs(g(y) - lo)).slice(0, 3);
+
+    const sp = (c: Card) => this.spread(this.anchor, c);
+    const fits = (c: Card) => sp(c) >= lo && sp(c) <= hi;
+    const higher = free.filter((c) => shown(c.value, d) > a && fits(c));
+    const lower = free.filter((c) => shown(c.value, d) < a && fits(c));
+    const up = this.rng() < 0.5;
+    const side = (up ? higher : lower).length ? (up ? higher : lower) : (up ? lower : higher);
+    const choices = side.length
+      ? side
+      : [...free].sort((x, y) => Math.abs(sp(x) - lo) - Math.abs(sp(y) - lo)).slice(0, 3);
     const card = pickOne(choices, this.rng);
     this.used.add(card.id);
     return card;

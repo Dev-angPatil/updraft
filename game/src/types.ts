@@ -34,8 +34,10 @@ export interface Config {
   setSize: number;
   /** [min, max] right answers before the stat changes. */
   roundLength: [number, number];
-  /** Per tier: [min, max] ratio between the bigger and smaller number. */
+  /** Per tier: [min, max] distance between the two cards in the stat's ranking (0 = lowest, 1 = highest). */
   gaps: [number, number][];
+  /** Chance that a question borrows a harder tier's gap, so close calls also happen early. */
+  closeCallChance: number;
   /** Per tier: seconds on the clock. */
   seconds: number[];
   prizeLine: number;
@@ -43,6 +45,8 @@ export interface Config {
   recentRunsNoRepeat: number;
   minCardsPerStat: number;
   c9AnchorChance: number;
+  /** Where result-card QR codes point (the public deploy). Empty = this page's own address. */
+  shareUrl: string;
 }
 
 export const TITLE_NAME: Record<Title, string> = {

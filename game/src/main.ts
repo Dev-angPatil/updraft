@@ -7,6 +7,7 @@ import './style.css';
 import * as audio from './audio';
 import * as board from './board';
 import { Dealer } from './dealer';
+import * as share from './share';
 import { listen, type Btn, type Source } from './input';
 import { TITLE_NAME, type Card, type Config, type Deck, type Stat, type Title } from './types';
 
@@ -14,12 +15,13 @@ const $ = (sel: string) => document.querySelector<HTMLElement>(sel)!;
 const inEl = (root: HTMLElement, sel: string) => root.querySelector<HTMLElement>(sel)!;
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const RANKS = ['Ground crew', 'Cloud chaser', 'Sky scout', 'Night pilot', 'Orbit analyst'];
+/** How long the between-rounds card stays up (keep in step with the .rc animations in style.css). */
+const ROUND_CARD_MS = 2800;
 /** Seconds of no typing before an unsaved gamer tag is dropped and the booth resets. */
 const TAG_IDLE_S = 30;
 const TAG_MAX = 16;
 
-type Screen = 'title' | 'play' | 'over';
+type Screen = 'title' | 'play' | 'over' | 'share';
 
 interface Run {
   title: Title;
@@ -48,7 +50,7 @@ let clockFrame = 0;
 
 const sky = $('#sky');
 const bar = $('#bar');
-const screens: Record<Screen, HTMLElement> = { title: $('#title'), play: $('#play'), over: $('#over') };
+const screens: Record<Screen, HTMLElement> = { title: $('#title'), play: $('#play'), over: $('#over'), share: $('#share') };
 const cardA = $('#cardA');
 const cardB = $('#cardB');
 const vs = $('#vs');
@@ -165,7 +167,7 @@ function roundCard(r: Run, done: () => void): void {
     if (run !== r) return;
     r.busy = false;
     done();
-  }, reduceMotion ? 1300 : 1900);
+  }, reduceMotion ? 1800 : ROUND_CARD_MS);
 }
 
 function fill(el: HTMLElement, card: Card, stat: Stat, reveal: boolean): void {
@@ -265,7 +267,10 @@ function answer(b: Btn | null): void {
       vs.textContent = '✓';
       vs.classList.add('ok');
       $('#sc').textContent = String(r.score);
-      audio.chime(r.score);
+      if (!reduceMotion) replay($('#sc'), 'pop');
+      const milestone = r.score % cfg.setSize === 0;
+      if (milestone) celebrate(r.score);
+      else audio.chime(r.score);
       setTimeout(() => {
         if (run !== r) return;
         const tier = tierOf(r.score);
@@ -278,7 +283,7 @@ function answer(b: Btn | null): void {
         }
         r.busy = false;
         draw();
-      }, reduceMotion ? 250 : 650);
+      }, reduceMotion ? 250 : milestone ? 1500 : 650);
     } else {
       r.dead = true;
       cardB.classList.add('bad');
@@ -291,6 +296,30 @@ function answer(b: Btn | null): void {
   });
 }
 
+/** Every setSize right answers in a row: a burst of colour, a fanfare and a big "10 in a row". */
+function celebrate(score: number): void {
+  audio.fanfare();
+  const el = $('#ms');
+  $('#msn').textContent = String(score);
+  const burst = $('#burst');
+  if (!reduceMotion) {
+    const colours = ['#1ea7ff', '#ffe2b8', '#19c37d', '#ffffff', '#f39a4f', '#c4e9ff'];
+    burst.replaceChildren(...Array.from({ length: 28 }, (_, i) => {
+      const bit = document.createElement('i');
+      const angle = (i / 28) * Math.PI * 2 + Math.random() * 0.3;
+      const dist = 22 + Math.random() * 20;
+      bit.style.setProperty('--x', `${Math.cos(angle) * dist}cqw`);
+      bit.style.setProperty('--y', `${Math.sin(angle) * dist * 0.7}cqw`);
+      bit.style.setProperty('--r', `${Math.random() * 540 - 270}deg`);
+      bit.style.background = colours[i % colours.length];
+      return bit;
+    }));
+  }
+  el.hidden = false;
+  replay(el, 'on');
+  setTimeout(() => { el.hidden = true; el.classList.remove('on'); }, 1500);
+}
+
 /* ---------- run over ---------- */
 
 function gameOver(): void {
@@ -299,11 +328,13 @@ function gameOver(): void {
   board.rememberRun(r.dealer.used, cfg.recentRunsNoRepeat);
 
   $('#os').textContent = String(r.score);
-  $('#orank').textContent = RANKS[Math.min(tierOf(r.score), RANKS.length - 1)];
+  $('#orank').textContent = share.rankOf(r.score, cfg.setSize);
   const said = r.said === 'A' ? 'You said higher.' : r.said === 'B' ? 'You said lower.' : 'Time ran out.';
   $('#omiss').textContent = `${next.name}: ${fmt(next.value, stat)} ${stat.label}. ${said}`;
   $('#prize').hidden = r.score < cfg.prizeLine;
   $('#place').textContent = '';
+  result = { g: r.title, s: r.score, d: board.today() };
+  showResultLink();
 
   const tag = $('#tag') as HTMLInputElement;
   naming = board.qualifies(r.title, r.score, r.total);
@@ -322,6 +353,23 @@ function gameOver(): void {
   }
 }
 
+let result: share.Result | null = null;
+
+/** The QR code (booth screen) or share button (phones) for this run's result card. */
+function showResultLink(): void {
+  if (!result) return;
+  const url = share.link(cfg.shareUrl || location.href, result);
+  $('#qrcode').replaceChildren(share.qrSvg(url));
+  const phone = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  $('#qr').hidden = phone || result.s === 0;
+  $('#sharebtn').hidden = !phone || result.s === 0;
+}
+
+$('#sharebtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (result) void share.saveImage(result, cfg.setSize, share.link(cfg.shareUrl || location.href, result));
+});
+
 /** Tidy a typed tag: no control characters, single spaces, at most TAG_MAX characters. */
 function cleanTag(raw: string): string {
   return raw.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, TAG_MAX);
@@ -339,6 +387,10 @@ function saveTag(): void {
   }
   naming = false;
   const place = board.add(r.title, { i: name, s: r.score, t: Math.round(r.total) });
+  if (result) {
+    result.n = name;
+    showResultLink();
+  }
   input.blur();
   audio.select();
   $('#ini').hidden = true;
@@ -415,6 +467,21 @@ function makeStars(): void {
   $('#stars').append(frag);
 }
 
+/** Someone scanned a result QR: show their card, with Save image and Play buttons. */
+function showShared(r: share.Result): void {
+  $('#rg').textContent = share.TITLE_LABEL(r.g);
+  $('#rn').textContent = r.n || 'A sky climber';
+  $('#rs').textContent = String(r.s);
+  $('#rrank').textContent = share.rankOf(r.s, cfg.setSize);
+  $('#rd').textContent = r.d;
+  setSky(Math.min(Math.floor(r.s / cfg.setSize), 4));
+  const here = new URL(location.href);
+  here.search = '';
+  ($('#rplay') as HTMLAnchorElement).href = here.toString();
+  $('#rsave').addEventListener('click', () => void share.saveImage(r, cfg.setSize, location.href));
+  show('share');
+}
+
 async function boot(): Promise<void> {
   makeStars();
   try {
@@ -424,11 +491,12 @@ async function boot(): Promise<void> {
     console.error(err);
     return;
   }
-  $('#foot').textContent = deck.meta.source === 'sample'
-    ? 'Sample data: invented players and numbers, not real stats'
-    : deck.meta.source === 'public'
-      ? `Real 2026 tier-1 pro stats · LoL: Leaguepedia (CC BY-SA) · VALORANT: vlr.gg · updated ${deck.meta.generated}`
-      : `Data: GRID · updated ${deck.meta.generated}`;
+  $('#foot').textContent = deck.meta.source === 'sample' ? 'Sample data: invented players and numbers, not real stats' : '';
+  const shared = share.fromLocation();
+  if (shared) {
+    showShared(shared);
+    return; // a phone viewing a result card: no booth input handling
+  }
   // Touch screens have no left/right buttons, so say "tap" instead.
   if (matchMedia('(hover: none) and (pointer: coarse)').matches) {
     document.querySelectorAll('.hint').forEach((el) => { el.textContent = 'Tap to play'; });

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Dealer, gap, shown } from './dealer';
+import { Dealer, shown } from './dealer';
 import type { Config, Deck } from './types';
 
 const deck: Deck = JSON.parse(readFileSync(new URL('../public/data/cards.json', import.meta.url), 'utf8'));
@@ -12,12 +12,12 @@ const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1
 /** Play a perfect run of `answers` questions and return every pair dealt, with its round number. */
 function perfectRun(title: 'VAL' | 'LOL', answers: number, seed: number) {
   const d = new Dealer(deck, title, cfg, new Set(), seeded(seed));
-  const pairs: { stat: string; round: number; a: number; b: number; tier: number; ids: [string, string] }[] = [];
+  const pairs: { stat: string; round: number; a: number; b: number; spread: number; tier: number; ids: [string, string] }[] = [];
   d.startRound(0);
   for (let score = 0; score < answers; score++) {
     const tier = Math.min(Math.floor(score / cfg.setSize), cfg.gaps.length - 1);
     const dec = d.stat.decimals;
-    pairs.push({ stat: d.stat.id, round: d.round, a: shown(d.anchor.value, dec), b: shown(d.next.value, dec), tier, ids: [d.anchor.id, d.next.id] });
+    pairs.push({ stat: d.stat.id, round: d.round, a: shown(d.anchor.value, dec), b: shown(d.next.value, dec), spread: d.spread(d.anchor, d.next), tier, ids: [d.anchor.id, d.next.id] });
     const nextTier = Math.min(Math.floor((score + 1) / cfg.setSize), cfg.gaps.length - 1);
     if (d.scored(nextTier)) d.startRound(nextTier);
   }
@@ -79,11 +79,46 @@ describe('Dealer', () => {
       const early: number[] = [];
       const late: number[] = [];
       for (let seed = 1; seed <= 40; seed++) {
-        for (const p of perfectRun(title, 25, seed)) (p.tier === 0 ? early : p.tier === 4 ? late : []).push(gap(p.a, p.b));
+        for (const p of perfectRun(title, 25, seed)) (p.tier === 0 ? early : p.tier === 4 ? late : []).push(p.spread);
       }
       const median = (xs: number[]) => [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)];
       expect(median(early)).toBeGreaterThanOrEqual(cfg.gaps[0][0]);
-      expect(median(late)).toBeLessThan(cfg.gaps[2][1]);
+      expect(median(late)).toBeLessThanOrEqual(cfg.gaps[3][1]);
+    });
+  }
+
+  for (const title of ['VAL', 'LOL'] as const) {
+    it(`${title}: higher/lower is a coin flip, so streaks happen instead of strict alternation`, () => {
+      let same = 0;
+      let pairs = 0;
+      let longest = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        const run = perfectRun(title, 30, seed);
+        let streak = 1;
+        for (let i = 1; i < run.length; i++) {
+          if (run[i].round !== run[i - 1].round) { streak = 1; continue; }
+          const prevUp = run[i - 1].b > run[i - 1].a;
+          const up = run[i].b > run[i].a;
+          pairs++;
+          if (up === prevUp) { same++; streak++; longest = Math.max(longest, streak); } else streak = 1;
+        }
+      }
+      expect(same / pairs).toBeGreaterThan(0.38);
+      expect(same / pairs).toBeLessThan(0.62);
+      expect(longest).toBeGreaterThanOrEqual(4);
+    });
+
+    it(`${title}: close calls sometimes turn up in the easy opening questions`, () => {
+      let close = 0;
+      let total = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        for (const p of perfectRun(title, 5, seed)) {
+          total++;
+          if (p.spread < cfg.gaps[1][0]) close++;
+        }
+      }
+      expect(close / total).toBeGreaterThan(0.08);
+      expect(close / total).toBeLessThan(0.45);
     });
   }
 

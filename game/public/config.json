@@ -1,11 +1,13 @@
 {
   "setSize": 5,
   "roundLength": [3, 5],
-  "gaps": [[1.8, 99], [1.4, 1.8], [1.2, 1.4], [1.1, 1.2], [1.03, 1.1]],
+  "closeCallChance": 0.2,
+  "gaps": [[0.3, 1], [0.2, 0.4], [0.12, 0.25], [0.06, 0.15], [0.01, 0.08]],
   "seconds": [8, 7, 6, 5, 4],
   "prizeLine": 12,
   "idleSeconds": 20,
   "recentRunsNoRepeat": 5,
   "minCardsPerStat": 8,
-  "c9AnchorChance": 0.6
+  "c9AnchorChance": 0.6,
+  "shareUrl": "https://updraft-navy.vercel.app/"
 }

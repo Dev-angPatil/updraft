@@ -198,9 +198,35 @@ def vlr_event(eid: int, slug: str) -> list[dict]:
     return rows
 
 
+_team_pages: dict[str, tuple[str, str]] = {}
+
+
+def vlr_team_names(eid: int, slug: str) -> dict[str, str]:
+    """Tag -> full team name for the teams at one event ("SEN" -> "Sentinels")."""
+    s = fetch(f"{VLR}/event/{eid}/{slug}", RAW / "vlr" / "event-pages" / f"{eid}.html", UA_WEB, 1.5)
+    # Teams are linked from the event's stage pages (group stage, play-ins, playoffs...).
+    for stage in sorted(set(re.findall(rf'href="/event/{eid}/{re.escape(slug)}/([a-z0-9-]+)"', s))):
+        s += fetch(f"{VLR}/event/{eid}/{slug}/{stage}", RAW / "vlr" / "event-pages" / f"{eid}-{stage}.html", UA_WEB, 1.5)
+    names: dict[str, str] = {}
+    for tid, tslug in sorted(set(re.findall(r'href="/team/(\d+)/([^"/?]+)"', s))):
+        if tid not in _team_pages:
+            t = fetch(f"{VLR}/team/{tid}/{tslug}", RAW / "vlr" / "teams" / f"{tid}.html", UA_WEB, 1.5)
+            name = re.search(r'<h1 class="wf-title"[^>]*>\s*([^<]+?)\s*<', t)
+            tag = re.search(r'team-header-tag"[^>]*>\s*([^<]+?)\s*<', t)
+            _team_pages[tid] = (html.unescape(name.group(1)) if name else "", html.unescape(tag.group(1)) if tag else "")
+        name, tag = _team_pages[tid]
+        if name:
+            names.setdefault(tag or name, name)  # short names (T1, MIBR) have no separate tag
+    return names
+
+
 def load_val(db: sqlite3.Connection) -> None:
     for order, (eid, (slug, kind)) in enumerate(VAL_EVENTS.items()):
+        full = vlr_team_names(eid, slug)
         rows = vlr_event(eid, slug)
+        for r in rows:
+            if r["team"]:
+                r["team"] = full.get(r["team"], r["team"])
         for r in rows:
             maps, rounds = num(r["Maps"]), num(r["Rnd"])
             if not maps or not rounds:
@@ -210,7 +236,8 @@ def load_val(db: sqlite3.Connection) -> None:
                        (eid, kind, order, r["id"], r["name"], r["team"] or None, maps, rounds, num(r["ACS"]),
                         num(r["ADR"]), num(r["HS%"]), num(clutch), num(r["KMAX"]), num(r["K"]), num(r["D"]),
                         num(r["A"]), num(r["FK"])))
-        print(f"  {slug}: {len(rows)} players")
+        missing = sorted({r["team"] for r in rows if r["team"] and r["team"] not in full.values()})
+        print(f"  {slug}: {len(rows)} players" + (f" (no full name for {missing})" if missing else ""))
     db.commit()
 
 

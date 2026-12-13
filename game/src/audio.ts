@@ -45,5 +45,10 @@ export const thud = () => tone(170, 0.4, 'sawtooth', 0.09, 45);
 /** New level: a quick rising sweep. */
 export const whoosh = () => tone(220, 0.45, 'sine', 0.08, 880);
 
+/** Streak milestone: a quick rising arpeggio. */
+export const fanfare = () => {
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle', 0.09), i * 85));
+};
+
 /** Picking a game on the title screen. */
 export const select = () => tone(660, 0.12, 'triangle', 0.1, 990);

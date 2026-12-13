@@ -53,6 +53,11 @@
         <span class="tchip" id="tchip"></span>
         <b id="sc">0</b><span class="lbl">streak</span>
       </div>
+      <div class="ms" id="ms" aria-live="polite" hidden>
+        <div class="burst" id="burst"></div>
+        <b class="ms-n" id="msn"></b>
+        <span class="ms-t">in a row!</span>
+      </div>
       <div class="rc" id="rc" aria-live="assertive" hidden>
         <div class="rc-stripe"></div>
         <div class="rc-text">
@@ -101,8 +106,32 @@
           <p class="taghint" id="taghint">Enter to save · Esc to skip</p>
         </form>
         <p class="place" id="place"></p>
+        <button class="ik save sharebtn" id="sharebtn" hidden>Save my result card</button>
         <button class="cont" id="cont" data-btn="B">Press any button</button>
       </div>
+      <div class="qr" id="qr" hidden>
+        <div class="qrcode" id="qrcode"></div>
+        <span>Scan to keep<br>your result</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="share" class="screen" aria-label="Result card" hidden>
+    <div class="frame">
+      <div class="rcard">
+        <span class="rlogo">Updraft</span>
+        <span class="rg" id="rg"></span>
+        <b class="rn" id="rn"></b>
+        <span class="rl">reached a streak of</span>
+        <b class="rs" id="rs"></b>
+        <span class="rr" id="rrank"></span>
+        <span class="rd" id="rd"></span>
+      </div>
+      <div class="ractions">
+        <button class="ik save" id="rsave">Save image</button>
+        <a class="ik rplay" id="rplay" href="./">Play Updraft</a>
+      </div>
+      <p class="rcredit">League of Legends stats: Leaguepedia (CC BY-SA 3.0) · VALORANT stats: vlr.gg</p>
     </div>
   </section>
 

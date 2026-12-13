@@ -7,7 +7,10 @@ Pick VALORANT or League of Legends. You see a player or team and their number, t
 - **Real tier-1 stats:** 2026 VCT (partner leagues, Masters, Champions) and LCK, LPL, LEC, LCS, MSI and Worlds. No tier-2 players, and no invented names or numbers.
 - **Two buttons play the game:** pick a game, then Higher or Lower.
 - **Rounds:** the stat changes every 3-5 right answers (random), with a full-screen "Round N" card, so a run might go kills per map → K/D at Masters → headshot % → kills at Champions.
-- **Climbing difficulty:** every 5 right answers the numbers get closer, the clock gets shorter and the sky changes (Clear, Golden, Dusk, Night, Orbit).
+- **Fair higher or lower:** each question flips a coin for the direction, so streaks like higher, higher, higher happen and the answers never just alternate.
+- **Climbing difficulty:** every 5 right answers the two players sit closer together in the stat's ranking, the clock gets shorter, the sky changes (Clear, Golden, Dusk, Night, Orbit) and a "5 in a row!" burst plays. About 1 question in 5 is a surprise close call, even early on.
+- **Result cards:** the run-over screen shows a QR code. Scanning it opens the player's card on their phone (gamer tag, streak, rank), ready to save as an image or share.
+- **Cloud9 cards glow**, so the home team stands out.
 - **Booth-ready:** a daily top-10 board where players type their gamer tag, a prize line, no repeat questions across recent runs, and it runs fully offline once loaded.
 
 Category 3 (Event Mini Game) entry for the Cloud9 × JetBrains "Sky's The Limit" Hackathon 2026.
@@ -91,7 +94,9 @@ GRID_API_KEY=... python3 pipeline/build_cards.py --since 2026-01-01 --until 2026
 - **`game/public/config.json`** tunes the event without code changes:
   - clock per difficulty step (`seconds`)
   - right answers per round, min and max (`roundLength`)
-  - how close the numbers get (`gaps`)
+  - how close the two players get in the stat's ranking, per difficulty step (`gaps`, 0 = lowest, 1 = highest)
+  - how often an early question is a surprise close call (`closeCallChance`)
+  - where result-card QR codes point (`shareUrl`)
   - prize threshold (`prizeLine`)
   - idle reset (`idleSeconds`)
   - how many past runs to avoid repeating (`recentRunsNoRepeat`)
@@ -103,6 +108,7 @@ game/                 Vite + TypeScript, no framework, no engine
   src/main.ts         screens, input, clock, reveal, round-change card, run-over and gamer tag
   src/dealer.ts       picks pairs: rounds, difficulty gaps, no ties, no repeats
   src/board.ts        daily leaderboard and recent-run memory (localStorage)
+  src/share.ts        result cards: link, QR code and shareable PNG
   src/audio.ts        all sounds synthesised with Web Audio (no audio files)
   src/style.css       the sky stages, cards and layouts for 16:9 and phones
   tools/e2e.mjs       headless browser run-through

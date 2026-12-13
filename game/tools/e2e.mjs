@@ -98,6 +98,7 @@ try {
     await sleep(120);
     await press(s.higher ? 'ArrowLeft' : 'ArrowRight');
     if (n === 0) { await sleep(450); await shot('3-reveal-right'); }
+    if (n === 4) { await waitFor((t) => t.score === 5); await sleep(350); await shot('3c-milestone'); }
     if (!seen.roundShot && s.left === 1) {
       seen.roundShot = true;
       await waitFor((t) => t.round === s.round + 1); // the round card has started
@@ -137,6 +138,14 @@ try {
   await sleep(1000);
   await shot('9-timeout');
   seen.board = JSON.parse(await evaluate('localStorage.getItem("updraft.board.v1")'));
+  seen.qrShown = await evaluate('!document.getElementById("qr").hidden || !document.getElementById("sharebtn").hidden');
+
+  // A scanned result card.
+  const code = Buffer.from(JSON.stringify({ g: 'VAL', s: 14, n: TAG, d: '2026-12-13' })).toString('base64url');
+  await send('Page.navigate', { url: `${URL_}?r=${code}` });
+  await sleep(1500);
+  seen.sharedScreen = (await state())?.screen;
+  await shot('10-result-card');
 } catch (err) {
   problems.push(String(err));
   await shot('error').catch(() => {});
