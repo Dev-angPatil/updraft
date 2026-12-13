@@ -1,0 +1,11 @@
+{
+  "setSize": 5,
+  "roundLength": [3, 5],
+  "gaps": [[1.8, 99], [1.4, 1.8], [1.2, 1.4], [1.1, 1.2], [1.03, 1.1]],
+  "seconds": [8, 7, 6, 5, 4],
+  "prizeLine": 12,
+  "idleSeconds": 20,
+  "recentRunsNoRepeat": 5,
+  "minCardsPerStat": 8,
+  "c9AnchorChance": 0.6
+}

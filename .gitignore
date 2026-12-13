@@ -1,0 +1,11 @@
+node_modules/
+game/dist/
+game/e2e-shots/
+pipeline/raw/
+pipeline/*.sqlite
+__pycache__/
+.env
+.env.*
+.vercel/
+.idea/workspace.xml
+.idea/shelf/
