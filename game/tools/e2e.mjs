@@ -8,6 +8,7 @@
  *   node tools/e2e.mjs [outDir] [WIDTHxHEIGHT] [perfectAnswers]
  *
  * CHROME=/path/to/chrome and URL=http://... override the defaults.
+ * INPUT=mouse or INPUT=touch plays by clicking / tapping the on-screen buttons instead of pressing keys.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -55,10 +56,37 @@ const shot = async (name) => {
   writeFileSync(`${OUT}/${name}.png`, Buffer.from(data, 'base64'));
 };
 const CODES = { ArrowLeft: 37, ArrowRight: 39, Enter: 13 };
-const press = async (key) => {
+const INPUT = process.env.INPUT || 'key';
+/** Centre of the first visible element matching a selector. */
+const centre = (sel) => evaluate(`(() => { for (const el of document.querySelectorAll(${JSON.stringify(sel)})) {
+  const r = el.getBoundingClientRect(); if (r.width && r.height && el.offsetParent !== null) return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }
+  return null; })()`);
+async function tap(sel) {
+  const p = await centre(sel);
+  if (!p) throw new Error(`nothing visible to ${INPUT} at ${sel}`);
+  if (INPUT === 'touch') {
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } else {
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+  }
+}
+const keyPress = async (key) => {
   for (const type of ['keyDown', 'keyUp']) {
     await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: CODES[key], ...(key === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) });
   }
+};
+/** Left (A) or right (B) button: a key press, or a click / tap on whatever shows that button. */
+const press = async (key) => {
+  if (INPUT === 'key' || key === 'Enter') {
+    if (INPUT !== 'key' && key === 'Enter') return tap('#ini .save');
+    return keyPress(key);
+  }
+  const btn = key === 'ArrowLeft' ? 'A' : 'B';
+  const s = await state();
+  if (s?.screen === 'title') return tap(`.pick[data-btn="${btn}"]`);
+  if (s?.screen === 'play') return tap(`#play .btn[data-btn="${btn}"]`);
+  return tap('#cont');
 };
 const state = () => evaluate('window.__updraft?.state()');
 async function waitFor(pred, ms = 6000) {
@@ -77,6 +105,7 @@ try {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: W < H });
+  if (INPUT === 'touch') await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Page.navigate', { url: URL_ });
   await sleep(1500);
   await evaluate('localStorage.clear()');
@@ -117,6 +146,14 @@ try {
   s = await waitFor((s) => s.screen === 'over');
   await sleep(1000);
   await shot('6-over-tag');
+
+  // An offensive tag is refused and the box stays open.
+  if (INPUT !== 'key') await tap('#tag');
+  await send('Input.insertText', { text: 'sh1t' });
+  await press('Enter');
+  await sleep(300);
+  seen.badTagRefused = (await state()).naming === true;
+  await evaluate('document.getElementById("tag").value = ""');
 
   // Type a full gamer tag (letters a/s/d/w must not count as buttons) and press Enter.
   await send('Input.insertText', { text: TAG });

@@ -22,7 +22,7 @@ Category 3 (Event Mini Game) entry for the Cloud9 × JetBrains "Sky's The Limit"
 | Title screen | VALORANT | League of Legends |
 | Question | ▲ Higher | ▼ Lower |
 
-After a top-10 run, type your gamer tag (up to 16 characters) and press Enter, or Esc to skip.
+After a top-10 run, type your gamer tag (up to 16 characters) and press Enter, or Esc to skip. A physical keyboard, a phone's on-screen keyboard and the mouse all work.
 
 - **Keyboard:** ← ↑ A W for the left button, → ↓ D S for the right.
 - **Touch:** tap the buttons, or swipe up and down during a question.
@@ -116,23 +116,25 @@ pipeline/             Python standard library only
   public_data.py      Leaguepedia + vlr.gg → SQLite → cards.json (the shipped deck)
   grid.py             GRID GraphQL client with caching and retry
   build_cards.py      GRID → SQLite → cards.json
-  sample_deck.py      old invented development deck (outdated, not used)
   deck_format.py      stat list and deck validation shared by all of the above
 ```
 
 ## Built with
 
-- **WebStorm:** game.
-- **PyCharm:** data pipeline.
-- **DataGrip:** exploring `public.sqlite` and `grid.sqlite`.
-- **JetBrains Air / Junie:** agent-assisted work.
+- **JetBrains Rider:** the game (TypeScript), the data pipeline (Python) and exploring `public.sqlite`.
+- **Claude Code:** AI pair-programming.
 
 ## Notes on data and IP
 
-- League of Legends stats: [Leaguepedia](https://lol.fandom.com), licensed CC BY-SA 3.0. VALORANT stats: [vlr.gg](https://www.vlr.gg). Both are credited on the title screen.
+- League of Legends stats: [Leaguepedia](https://lol.fandom.com), licensed [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). VALORANT stats: [vlr.gg](https://www.vlr.gg). Both are credited on the result-card page.
 - Cards show only player handles, team names and numbers.
 - No agent or champion names or art, no Riot or event logos, and no player photos.
+- Gamer tags go through a blocklist (`game/src/tagfilter.ts`) before they reach the leaderboard.
+
+Updraft isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Updraft is not affiliated with Leaguepedia, vlr.gg or GRID.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+The code is MIT, see [LICENSE](LICENSE).
+
+The stats in `game/public/data/cards.json` are not covered by the MIT licence. The League of Legends numbers are derived from Leaguepedia and stay under CC BY-SA 3.0. The VALORANT numbers come from vlr.gg.

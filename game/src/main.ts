@@ -8,6 +8,7 @@ import * as audio from './audio';
 import * as board from './board';
 import { Dealer } from './dealer';
 import * as share from './share';
+import { isAllowed } from './tagfilter';
 import { listen, type Btn, type Source } from './input';
 import { TITLE_NAME, type Card, type Config, type Deck, type Stat, type Title } from './types';
 
@@ -20,6 +21,7 @@ const ROUND_CARD_MS = 2800;
 /** Seconds of no typing before an unsaved gamer tag is dropped and the booth resets. */
 const TAG_IDLE_S = 30;
 const TAG_MAX = 16;
+const TAG_HINT = 'Enter to save · Esc to skip';
 
 type Screen = 'title' | 'play' | 'over' | 'share';
 
@@ -345,6 +347,7 @@ function gameOver(): void {
   if (naming) {
     tag.value = '';
     tag.classList.remove('bad');
+    $('#taghint').textContent = TAG_HINT;
     // Wait out the lock so a key still held from the last answer doesn't land in the box.
     setTimeout(() => { if (naming) tag.focus(); }, 300);
     armIdle(TAG_IDLE_S);
@@ -380,8 +383,10 @@ function saveTag(): void {
   const input = $('#tag') as HTMLInputElement;
   if (!naming || !r) return;
   const name = cleanTag(input.value);
-  if (!name) {
+  if (!name || !isAllowed(name)) {
+    $('#taghint').textContent = name ? 'Please pick a different tag' : 'Type a tag first';
     replay(input, 'bad');
+    input.select();
     input.focus();
     return;
   }
