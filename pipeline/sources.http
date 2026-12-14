@@ -1,0 +1,28 @@
+### Updraft data sources, for the JetBrains HTTP Client (open in Rider/WebStorm/PyCharm and press ▶ on a request).
+### Use these to look at a source by hand before changing public_data.py. Be polite: the pipeline
+### spaces its requests (8 s for Leaguepedia, 1.5 s for vlr.gg) and caches every response in pipeline/raw/.
+
+@leaguepedia = https://lol.fandom.com/api.php
+@vlr = https://www.vlr.gg
+
+### Leaguepedia: the 2026 tier-1 tournaments (the pipeline keeps LCK, LPL, LEC, LCS and the internationals)
+GET {{leaguepedia}}?action=cargoquery&format=json&limit=50
+    &tables=Tournaments
+    &fields=OverviewPage,League
+    &where=Year=2026 AND TournamentLevel="Primary" AND IsQualifier=0
+User-Agent: updraft-hackathon-deckbuilder/0.2 (offline stats snapshot)
+
+### Leaguepedia: Cloud9's player rows from one tournament (one row per player per game)
+GET {{leaguepedia}}?action=cargoquery&format=json&limit=20
+    &tables=ScoreboardPlayers
+    &fields=GameId,Link,Team,Champion,Kills,Deaths,Assists,CS,DamageToChampions,PlayerWin,DateTime_UTC
+    &where=Team="Cloud9" AND DateTime_UTC >= "2026-01-01"
+    &order_by=DateTime_UTC DESC
+User-Agent: updraft-hackathon-deckbuilder/0.2 (offline stats snapshot)
+
+### vlr.gg: the stats table for one VCT event (here Masters London 2026). public_data.py parses this table
+### and stops with an error if its columns ever change.
+GET {{vlr}}/event/stats/2765/valorant-masters-london-2026?min_rounds=0
+
+### vlr.gg: an event page, which links each team's page (used to turn tags like "SEN" into "Sentinels")
+GET {{vlr}}/event/2765/valorant-masters-london-2026

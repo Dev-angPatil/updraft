@@ -42,6 +42,8 @@ export interface Config {
   seconds: number[];
   prizeLine: number;
   idleSeconds: number;
+  /** Seconds of quiet on the title screen before the self-playing demo starts. 0 = never. */
+  attractSeconds?: number;
   recentRunsNoRepeat: number;
   minCardsPerStat: number;
   c9AnchorChance: number;

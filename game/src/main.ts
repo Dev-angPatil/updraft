@@ -6,7 +6,7 @@ import './style.css';
 
 import * as audio from './audio';
 import * as board from './board';
-import { Dealer } from './dealer';
+import { Dealer, demoPair, shown } from './dealer';
 import * as share from './share';
 import { isAllowed } from './tagfilter';
 import { listen, type Btn, type Source } from './input';
@@ -23,7 +23,7 @@ const TAG_IDLE_S = 30;
 const TAG_MAX = 16;
 const TAG_HINT = 'Enter to save · Esc to skip';
 
-type Screen = 'title' | 'play' | 'over' | 'share';
+type Screen = 'title' | 'attract' | 'play' | 'over' | 'share';
 
 interface Run {
   title: Title;
@@ -52,7 +52,7 @@ let clockFrame = 0;
 
 const sky = $('#sky');
 const bar = $('#bar');
-const screens: Record<Screen, HTMLElement> = { title: $('#title'), play: $('#play'), over: $('#over'), share: $('#share') };
+const screens: Record<Screen, HTMLElement> = { title: $('#title'), attract: $('#attract'), play: $('#play'), over: $('#over'), share: $('#share') };
 const cardA = $('#cardA');
 const cardB = $('#cardB');
 const vs = $('#vs');
@@ -122,6 +122,7 @@ function renderTitle(): void {
 
 function goTitle(): void {
   clearTimeout(idleTimer);
+  clearTimeout(attractTimer);
   cancelAnimationFrame(clockFrame);
   clearTimeout(rcTimer);
   $('#rc').hidden = true;
@@ -131,6 +132,60 @@ function goTitle(): void {
   renderTitle();
   show('title');
   lock(400);
+  armAttract();
+}
+
+/* ---------- attract loop ---------- */
+
+/** Booth screens only: phones and result-card pages never run the demo. */
+let attractOn = false;
+let attractTimer = 0;
+const DEMO_PAIRS = 4;
+
+/** After a quiet spell on the title screen, start the self-playing demo. */
+function armAttract(): void {
+  clearTimeout(attractTimer);
+  const secs = cfg?.attractSeconds ?? 25;
+  if (attractOn && secs > 0) attractTimer = window.setTimeout(() => demo(0), secs * 1000);
+}
+
+/**
+ * One demo question with real cards: the anchor's number, a "?" that counts up to the answer,
+ * then "Higher" or "Lower". Silent, so it doesn't wear on the booth staff. Back to the title
+ * (and its leaderboard) after a few pairs; any button press goes there at once.
+ */
+function demo(n: number): void {
+  if (screen !== 'title' && screen !== 'attract') return;
+  if (n >= DEMO_PAIRS) {
+    goTitle();
+    return;
+  }
+  const title: Title = n % 2 ? 'LOL' : 'VAL';
+  const pair = demoPair(deck, title);
+  if (!pair) return;
+  const a = $('#demoA');
+  const b = $('#demoB');
+  const v = $('#demoVs');
+  $('#atitle').textContent = TITLE_NAME[title];
+  fill(a, pair.anchor, pair.stat, true);
+  fill(b, pair.next, pair.stat, false);
+  inEl(b, '.slot .val').textContent = '?';
+  b.classList.remove('ok');
+  v.className = 'vs';
+  v.textContent = 'vs';
+  setSky(n % 5);
+  show('attract');
+  if (!reduceMotion) replay(b, 'in');
+  attractTimer = window.setTimeout(() => {
+    countUp(inEl(b, '.slot .val'), pair.next, pair.stat, () => {
+      if (screen !== 'attract') return;
+      const up = shown(pair.next.value, pair.stat.decimals) > shown(pair.anchor.value, pair.stat.decimals);
+      b.classList.add('ok');
+      v.className = `vs ${up ? 'up' : 'down'}`;
+      v.textContent = up ? '▲ Higher' : '▼ Lower';
+      attractTimer = window.setTimeout(() => demo(n + 1), 2800);
+    }, false);
+  }, 2600);
 }
 
 /* ---------- play ---------- */
@@ -226,8 +281,7 @@ function tickClock(now: number): void {
 }
 
 /** Count the hidden number up from zero, ticking, then call done. */
-function countUp(card: Card, stat: Stat, done: () => void): void {
-  const out = inEl(cardB, '.slot .val');
+function countUp(out: HTMLElement, card: Card, stat: Stat, done: () => void, sound = true): void {
   const t0 = performance.now();
   const dur = reduceMotion ? 120 : 700;
   let lastTick = 0;
@@ -235,7 +289,7 @@ function countUp(card: Card, stat: Stat, done: () => void): void {
     const k = Math.min(1, (now - t0) / dur);
     const eased = 1 - (1 - k) ** 3;
     out.textContent = fmt(card.value * eased, stat);
-    if (k < 1 && now - lastTick > 60) {
+    if (sound && k < 1 && now - lastTick > 60) {
       audio.tick(eased);
       lastTick = now;
     }
@@ -258,7 +312,7 @@ function answer(b: Btn | null): void {
   cancelAnimationFrame(clockFrame);
   cardB.classList.add('rev');
 
-  countUp(r.dealer.next, r.dealer.stat, () => {
+  countUp(inEl(cardB, '.slot .val'), r.dealer.next, r.dealer.stat, () => {
     if (run !== r) return;
     const higher = r.dealer.nextIsHigher();
     const right = b === 'A' ? higher : b === 'B' ? !higher : false;
@@ -423,8 +477,12 @@ $('#tag').addEventListener('keydown', (e) => { if (e.key === 'Escape') skipTag()
 
 function onButton(b: Btn, src: Source): void {
   if (!deck || performance.now() < lockUntil) return;
-  if (src === 'swipe' && screen !== 'play') return;
-  if (screen === 'title') {
+  if (src === 'swipe' && screen !== 'play' && screen !== 'attract') return;
+  if (screen === 'attract') {
+    // The first press only wakes the booth, so nobody starts a game by accident.
+    goTitle();
+  } else if (screen === 'title') {
+    clearTimeout(attractTimer);
     document.querySelectorAll('.pick')[b === 'A' ? 0 : 1].classList.add('go');
     setTimeout(() => document.querySelectorAll('.pick').forEach((p) => p.classList.remove('go')), 300);
     start(b === 'A' ? 'VAL' : 'LOL');
@@ -506,9 +564,32 @@ async function boot(): Promise<void> {
   if (matchMedia('(hover: none) and (pointer: coarse)').matches) {
     document.querySelectorAll('.hint').forEach((el) => { el.textContent = 'Tap to play'; });
     $('#cont').textContent = 'Tap to continue';
+  } else {
+    attractOn = true;
   }
   renderTitle();
+  armAttract();
   listen(onButton, onOperator);
+  if (import.meta.env.PROD) void keepOffline();
+}
+
+/**
+ * Install the offline worker (public/sw.js) and cache every file this page has loaded, so the booth
+ * survives losing Wi-Fi, even across a reload. Best effort: the game plays the same without it.
+ */
+async function keepOffline(): Promise<void> {
+  if (!('serviceWorker' in navigator) || !('caches' in window)) return;
+  try {
+    await navigator.serviceWorker.register('sw.js');
+    // The number font is first used mid-game; load it now so it's in the cache too.
+    await document.fonts.load('800 1em "JetBrains Mono"').catch(() => undefined);
+    const own = (u: string) => new URL(u).origin === location.origin;
+    const urls = new Set([new URL('./', document.baseURI).href, ...performance.getEntriesByType('resource').map((e) => e.name).filter(own)]);
+    const cache = await caches.open('updraft-v1');
+    await Promise.all([...urls].map((u) => cache.add(u).catch(() => undefined)));
+  } catch {
+    /* no offline copy this time; it plays online as usual */
+  }
 }
 
 void boot();

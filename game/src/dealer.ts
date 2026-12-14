@@ -168,3 +168,24 @@ export class Dealer {
     return card;
   }
 }
+
+/**
+ * A pair of real cards for the attract loop (the self-playing demo shown while the booth is idle).
+ * Same stat, numbers that differ as shown, a Cloud9 anchor when one exists for the stat
+ * (half the time), and a clear gap so a passer-by can follow the answer at a glance.
+ */
+export function demoPair(deck: Deck, title: Title, rng: Rng = Math.random): { stat: Stat; anchor: Card; next: Card } | null {
+  const stats = shuffle(deck.stats.filter((s) => s.title === title), rng);
+  for (const stat of stats) {
+    const pool = deck.cards.filter((c) => c.stat === stat.id && c.title === title);
+    if (pool.length < 2) continue;
+    const rank = ranks(pool.map((c) => shown(c.value, stat.decimals)));
+    const c9 = pool.filter((c) => c.c9);
+    const anchor = c9.length && rng() < 0.5 ? pickOne(c9, rng) : pickOne(pool, rng);
+    const a = rank.get(shown(anchor.value, stat.decimals))!;
+    const far = pool.filter((c) => c !== anchor && Math.abs(rank.get(shown(c.value, stat.decimals))! - a) >= 0.25);
+    if (!far.length) continue;
+    return { stat, anchor, next: pickOne(far, rng) };
+  }
+  return null;
+}

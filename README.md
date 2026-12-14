@@ -11,7 +11,8 @@ Pick VALORANT or League of Legends. You see a player or team and their number, t
 - **Climbing difficulty:** every 5 right answers the two players sit closer together in the stat's ranking, the clock gets shorter, the sky changes (Clear, Golden, Dusk, Night, Orbit) and a "5 in a row!" burst plays. About 1 question in 5 is a surprise close call, even early on.
 - **Result cards:** the run-over screen shows a QR code. Scanning it opens the player's card on their phone (gamer tag, streak, rank), ready to save as an image or share.
 - **Cloud9 cards glow**, so the home team stands out.
-- **Booth-ready:** a daily top-10 board where players type their gamer tag, a prize line, no repeat questions across recent runs, and it runs fully offline once loaded.
+- **Booth-ready:** a self-playing attract mode when nobody's playing, a daily top-10 board where players type their gamer tag, a prize line, and no repeat questions across recent runs.
+- **Works offline:** after one visit with Wi-Fi, a service worker keeps the game and its data on the booth PC, so it survives a dropped network and even a reboot.
 
 Category 3 (Event Mini Game) entry for the Cloud9 × JetBrains "Sky's The Limit" Hackathon 2026.
 
@@ -35,7 +36,8 @@ cd game
 npm install
 npm run dev        # http://localhost:5173
 npm test           # dealer rules: no ties, no repeats, 3-5 answer rounds, stat changes each round, difficulty curve
-npm run build      # static site in game/dist, works from any folder or USB stick
+npm run build      # static site in game/dist
+npm run preview    # serve the build locally (http://localhost:4173), e.g. from a USB stick with no internet
 ```
 
 The end-to-end check plays a full run in headless Chromium and saves screenshots. Start `npm run dev` first, then:
@@ -85,6 +87,8 @@ GRID_API_KEY=... python3 pipeline/build_cards.py --since 2026-01-01 --until 2026
 
 ## Booth setup
 
+The full booth kit (parts list, offline setup, prize tips and a day-of checklist) is in [docs/BOOTH.md](docs/BOOTH.md).
+
 - **Screen:** Chrome or Chromium in kiosk mode: `chromium --kiosk --app=https://<your-deploy-url>`.
 - **Buttons:** two arcade buttons on a zero-delay USB encoder, mapped to ← and →. The encoder acts as a keyboard, so it needs no drivers.
 - **Hidden operator keys:**
@@ -99,6 +103,7 @@ GRID_API_KEY=... python3 pipeline/build_cards.py --since 2026-01-01 --until 2026
   - where result-card QR codes point (`shareUrl`)
   - prize threshold (`prizeLine`)
   - idle reset (`idleSeconds`)
+  - seconds of quiet on the title screen before the attract demo starts (`attractSeconds`, 0 = off)
   - how many past runs to avoid repeating (`recentRunsNoRepeat`)
 
 ## Project layout
@@ -111,18 +116,25 @@ game/                 Vite + TypeScript, no framework, no engine
   src/share.ts        result cards: link, QR code and shareable PNG
   src/audio.ts        all sounds synthesised with Web Audio (no audio files)
   src/style.css       the sky stages, cards and layouts for 16:9 and phones
+  public/sw.js        offline cache for the booth
   tools/e2e.mjs       headless browser run-through
+  tools/video/        records and cuts the demo video from the real game
 pipeline/             Python standard library only
   public_data.py      Leaguepedia + vlr.gg → SQLite → cards.json (the shipped deck)
   grid.py             GRID GraphQL client with caching and retry
   build_cards.py      GRID → SQLite → cards.json
   deck_format.py      stat list and deck validation shared by all of the above
+  sources.http        the data sources, to try in the JetBrains HTTP Client
+docs/                 submission write-up, booth kit, video guide, AI workflow case study
+.junie/guidelines.md  project rules for AI coding agents
 ```
 
 ## Built with
 
 - **JetBrains Rider:** the game (TypeScript), the data pipeline (Python) and exploring `public.sqlite`.
 - **Claude Code:** AI pair-programming.
+
+How AI and JetBrains tools shaped the build: [docs/AI-WORKFLOW.md](docs/AI-WORKFLOW.md).
 
 ## Notes on data and IP
 
