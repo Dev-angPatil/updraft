@@ -9,3 +9,4 @@ __pycache__/
 .vercel/
 .idea/workspace.xml
 .idea/shelf/
+game/tools/video/out/

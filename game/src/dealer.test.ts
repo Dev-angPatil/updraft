@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Dealer, shown } from './dealer';
+import { Dealer, demoPair, shown } from './dealer';
 import type { Config, Deck } from './types';
 
 const deck: Deck = JSON.parse(readFileSync(new URL('../public/data/cards.json', import.meta.url), 'utf8'));
@@ -136,5 +136,27 @@ describe('Dealer', () => {
         }
       }
     }
+  });
+});
+
+describe('demoPair (attract loop)', () => {
+  it('always finds a same-stat pair with different shown numbers, for both games', () => {
+    for (const title of ['VAL', 'LOL'] as const) {
+      const rng = seeded(title === 'VAL' ? 7 : 11);
+      for (let i = 0; i < 200; i++) {
+        const p = demoPair(deck, title, rng)!;
+        expect(p).not.toBeNull();
+        expect(p.anchor.stat).toBe(p.stat.id);
+        expect(p.next.stat).toBe(p.stat.id);
+        expect(p.anchor.title).toBe(title);
+        expect(shown(p.anchor.value, p.stat.decimals)).not.toBe(shown(p.next.value, p.stat.decimals));
+      }
+    }
+  });
+
+  it('opens on a Cloud9 card some of the time', () => {
+    const rng = seeded(3);
+    const c9 = Array.from({ length: 200 }, () => demoPair(deck, 'VAL', rng)!.anchor.c9).filter(Boolean).length;
+    expect(c9).toBeGreaterThan(20);
   });
 });

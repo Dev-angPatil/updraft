@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Updraft demo slides</title>
+<!-- Title cards for the demo video. Served by `npm run dev` at /tools/video/slides.html?s=<scene>.
+     record.mjs calls step(n) to reveal parts in time with the narration. -->
+<style>
+  :root {
+    --ink: #0b1b2e; --mute: #5b6b80; --acc: #1ea7ff; --acc-ink: #0577c2; --ok: #19c37d; --bad: #ff4757;
+    --display: Unbounded, 'Arial Black', sans-serif; --num: 'JetBrains Mono', monospace; --text: Outfit, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  /* The same three-stop sky, horizon glow and grain as the game (src/style.css). */
+  body { font-family: var(--text); color: #fff; background: linear-gradient(#2f8ff0, #6cc0ff 55%, #d6f0ff); position: relative;
+         -webkit-font-smoothing: antialiased; --glow: rgb(255 255 255 / .55); }
+  body.night { background: linear-gradient(#060d28, #12235a 55%, #2a4a8e); --glow: rgb(90 140 255 / .3); }
+  body.dusk { background: linear-gradient(#1f2a78, #84509c 55%, #f6926a); --glow: rgb(255 130 100 / .6); }
+  body::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+                 background: radial-gradient(1700px 600px at 50% 112%, var(--glow), transparent 70%); }
+  body::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .scene { position: absolute; inset: 0; display: none; padding: 110px 140px; }
+  .scene.on { display: block; }
+  [data-at] { opacity: 0; transform: translateY(36px) scale(.98); filter: blur(6px);
+              transition: opacity .7s, transform .8s cubic-bezier(.16, 1, .3, 1), filter .6s; }
+  [data-at].in { filter: none; }
+  [data-at].in { opacity: 1; transform: none; }
+  .cloud { position: absolute; fill: url(#cg); animation: drift 9s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translateX(60px); } }
+  .logo { font: 700 210px/1 var(--display); text-shadow: 0 14px 0 rgb(11 27 46 / .14), 0 0 90px rgb(255 255 255 / .35); letter-spacing: -4px; }
+  h2 { font: 700 76px/1.1 var(--display); text-shadow: 0 8px 0 rgb(11 27 46 / .14); }
+  .kicker { font: 600 30px var(--text); letter-spacing: 6px; text-transform: uppercase; opacity: .9; margin-bottom: 26px; }
+  .lead { font: 500 46px/1.35 var(--text); max-width: 1500px; }
+  .chip { display: inline-block; font: 600 30px var(--text); background: linear-gradient(#fff, #eef6fd); color: var(--ink); padding: 12px 26px;
+          border-radius: 999px; margin: 0 14px 14px 0; box-shadow: 0 6px 0 rgb(11 27 46 / .14), 0 16px 30px -12px rgb(11 27 46 / .35); }
+  .chip.c9 { background: var(--acc); color: #fff; }
+  .num { font-family: var(--num); font-weight: 800; }
+
+  /* intro */
+  #intro { display: none; text-align: center; padding-top: 250px; }
+  #intro.on { display: block; }
+  #intro .tag { font: 600 54px var(--text); margin-top: 40px; text-shadow: 0 3px 0 rgb(11 27 46 / .25), 0 0 30px rgb(11 27 46 / .25); }
+  .lead, .event, .kicker { text-shadow: 0 2px 12px rgb(11 27 46 / .25); }
+  #intro .keys { display: flex; gap: 60px; justify-content: center; margin-top: 70px; }
+  #intro .key { width: 330px; padding: 30px; border-radius: 34px; background: linear-gradient(#fff 55%, #f1f7fd); color: var(--ink);
+                font: 700 40px var(--display); box-shadow: inset 0 3px 0 #fff, 0 14px 0 rgb(11 27 46 / .18), 0 40px 70px -30px rgb(11 27 46 / .45); }
+  #intro .key small { display: block; font: 600 26px var(--text); color: var(--mute); margin-top: 8px; }
+  #intro .event { position: absolute; left: 0; right: 0; top: 56px; font: 600 28px var(--text); opacity: .95; }
+
+  /* phone */
+  #phone { padding-right: 0; }
+  #phone .copy { position: absolute; left: 150px; top: 250px; width: 900px; }
+  #phone .copy h2 { margin-bottom: 36px; }
+  .device { position: absolute; right: 260px; top: 50%; translate: 0 -50%; width: 422px; height: 876px; border-radius: 62px;
+            background: #0b1b2e; padding: 16px; box-shadow: 0 40px 80px rgb(11 27 46 / .35), 0 0 0 3px #22344d inset; }
+  .device iframe { width: 390px; height: 844px; border: 0; border-radius: 48px; display: block; background: #3fa9f5; }
+  .swap { position: relative; height: 300px; }
+  .swap > div { position: absolute; inset: 0; }
+
+  /* pipeline */
+  .flow { display: flex; align-items: stretch; gap: 0; margin-top: 70px; }
+  .box { flex: 1; background: linear-gradient(#fff 55%, #f1f7fd); color: var(--ink); border-radius: 30px; padding: 34px 34px 30px;
+         box-shadow: inset 0 3px 0 #fff, 0 12px 0 rgb(11 27 46 / .16), 0 40px 70px -30px rgb(11 27 46 / .45); }
+  .box b { display: block; font: 700 34px var(--display); margin-bottom: 14px; }
+  .box p { font: 500 27px/1.4 var(--text); color: var(--mute); }
+  .box .big { font: 800 58px var(--num); color: var(--acc-ink); margin: 6px 0 4px; }
+  .arrow { align-self: center; font: 700 64px var(--display); padding: 0 22px; text-shadow: 0 6px 0 rgb(11 27 46 / .14); }
+  .facts { margin-top: 70px; }
+
+  /* code */
+  .split { display: grid; grid-template-columns: 1fr 1.05fr; gap: 70px; margin-top: 60px; align-items: start; }
+  .code { background: #0d1726; border-radius: 26px; padding: 34px 38px; font: 500 24px/1.6 var(--num); color: #c9d6e8;
+          box-shadow: 0 24px 60px rgb(0 0 0 / .35); white-space: pre; }
+  .code .k { color: #ff8fb1; } .code .f { color: #7fd1ff; } .code .c { color: #6f839c; } .code .s { color: #ffd479; }
+  .code .hl { background: rgb(30 167 255 / .22); border-radius: 6px; box-shadow: 0 0 0 4px rgb(30 167 255 / .22); }
+  .code .file { display: block; color: #6f839c; font-size: 20px; margin-bottom: 14px; }
+  .seq { display: flex; gap: 14px; margin: 18px 0 44px; }
+  .seq i { font-style: normal; width: 76px; height: 76px; border-radius: 20px; display: grid; place-items: center;
+           font: 700 34px var(--display); background: #fff; color: var(--ink); box-shadow: 0 6px 0 rgb(11 27 46 / .16); }
+  .seq i.lo { background: #ffd6da; color: #b3192a; }
+  .seq i.hi { background: #cdf5e3; color: #0b7a4b; }
+  .seq-label { font: 600 30px var(--text); }
+  .seq-label span { opacity: .75; font-weight: 500; }
+
+  /* terminal */
+  .term { background: #0d1726; border-radius: 26px; padding: 30px 36px; font: 500 21px/1.55 var(--num); color: #c9d6e8;
+          box-shadow: 0 24px 60px rgb(0 0 0 / .35); white-space: pre; }
+  .term .ok { color: #4ee3a0; } .term .dim { color: #6f839c; } .term .p { color: #7fd1ff; }
+
+  /* outro */
+  #outro { text-align: center; padding-top: 120px; }
+  #outro .url { font: 800 64px var(--num); margin-top: 50px; background: #fff; color: var(--acc-ink); display: inline-block;
+                padding: 18px 44px; border-radius: 26px; box-shadow: 0 12px 0 rgb(11 27 46 / .18); }
+  #outro .gh { font: 600 34px var(--num); margin-top: 34px; opacity: .95; }
+  #outro .legal { margin: 44px auto 0; max-width: 1400px; font: 500 19px/1.45 var(--text); opacity: .85; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
+  <stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#d9ebfb"/></linearGradient></defs></svg>
+<svg class="cloud" viewBox="0 0 120 60" style="left:60px;top:70px;width:360px;opacity:.55"><path d="M22 52a15 15 0 0 1 1-30 22 22 0 0 1 41-9 18 18 0 0 1 31 9 15 15 0 0 1 5 30z"/></svg>
+<svg class="cloud" viewBox="0 0 120 60" style="right:80px;bottom:60px;width:300px;opacity:.45;animation-duration:12s"><path d="M22 52a15 15 0 0 1 1-30 22 22 0 0 1 41-9 18 18 0 0 1 31 9 15 15 0 0 1 5 30z"/></svg>
+
+<section class="scene" id="intro">
+  <div class="logo" data-at="0">Updraft</div>
+  <p class="tag" data-at="1">Higher or lower? Real tier-1 pro stats. Two buttons.</p>
+  <div class="keys" data-at="2">
+    <div class="key">◀ VALORANT<small>left button</small></div>
+    <div class="key">LoL ▶<small>right button</small></div>
+  </div>
+  <p class="event" data-at="0">Cloud9 × JetBrains "Sky's The Limit" Hackathon 2026 · Category 3: Event Mini Game</p>
+</section>
+
+<section class="scene" id="phone">
+  <div class="copy">
+    <p class="kicker" data-at="0">Take it home</p>
+    <div class="swap">
+      <div data-at="0" data-until="2"><h2>Scan the QR.<br>Keep your card.</h2>
+        <p class="lead">Gamer tag, streak, rank and date. Save it as an image or share it.</p></div>
+      <div data-at="2"><h2>Plays on<br>any phone.</h2>
+        <p class="lead">Cards stack. Tap the buttons, or swipe up for higher and down for lower.</p></div>
+    </div>
+    <div data-at="1" style="margin-top:40px"><span class="chip">No app</span><span class="chip">No account</span><span class="chip">No server</span></div>
+  </div>
+  <div class="device"><iframe id="ph" title="Updraft on a phone"></iframe></div>
+</section>
+
+<section class="scene" id="data">
+  <p class="kicker" data-at="0">The data</p>
+  <h2 data-at="0">Every name and number is real.</h2>
+  <div class="flow">
+    <div class="box" data-at="0"><b>Sources</b><p>Leaguepedia Cargo API<br>(LCK · LPL · LEC · LCS · MSI · Worlds)<br><br>vlr.gg stats for 15 VCT 2026 events</p></div>
+    <div class="arrow" data-at="1">→</div>
+    <div class="box" data-at="1"><b>Python + SQLite</b><p>Standard library only.<br>Polite, cached downloads.<br>SQL aggregates into cards.<br>A validator checks every deck.</p></div>
+    <div class="arrow" data-at="2">→</div>
+    <div class="box" data-at="2"><b>cards.json</b><div class="big">5,386</div><p>cards, 29 stats, baked ahead of time</p></div>
+    <div class="arrow" data-at="3">→</div>
+    <div class="box" data-at="3"><b>The booth</b><p>Static site.<br>Zero API calls while playing.<br>No key in the browser.<br>Bad Wi-Fi can't break it.</p></div>
+  </div>
+  <div class="facts" data-at="1"><span class="chip">497 tier-1 pros</span><span class="chip">44 LoL teams</span><span class="chip">mostly per-game stats</span><span class="chip c9">Cloud9 spotlight</span></div>
+</section>
+
+<section class="scene" id="dealer">
+  <p class="kicker" data-at="0">The dealer</p>
+  <h2 data-at="0">Fair higher or lower.</h2>
+  <div class="split">
+    <div class="code" data-at="0"><span class="file">game/src/dealer.ts</span><span class="c">// Direction first, as a fair coin flip.</span>
+<span class="k">const</span> sp = (c) =&gt; <span class="k">this</span>.<span class="f">spread</span>(<span class="k">this</span>.anchor, c);
+<span class="k">const</span> fits = (c) =&gt; sp(c) &gt;= lo &amp;&amp; sp(c) &lt;= hi;
+<span class="k">const</span> higher = free.<span class="f">filter</span>((c) =&gt; v(c) &gt; a &amp;&amp; fits(c));
+<span class="k">const</span> lower  = free.<span class="f">filter</span>((c) =&gt; v(c) &lt; a &amp;&amp; fits(c));
+<span class="hl"><span class="k">const</span> up = <span class="k">this</span>.<span class="f">rng</span>() &lt; <span class="s">0.5</span>;</span>
+
+<span class="c">// Difficulty = distance in the stat's</span>
+<span class="c">// ranking (0..1), not the ratio.</span>
+<span class="hl"><span class="f">spread</span>(a, b) { <span class="k">return</span> |rank(a) - rank(b)| }</span></div>
+    <div>
+      <div data-at="1">
+        <p class="seq-label">Before <span>· chained cards</span></p>
+        <div class="seq"><i class="hi">▲</i><i class="lo">▼</i><i class="hi">▲</i><i class="lo">▼</i><i class="hi">▲</i><i class="lo">▼</i><i class="hi">▲</i></div>
+        <p class="seq-label">Now <span>· coin flip first</span></p>
+        <div class="seq"><i class="hi">▲</i><i class="hi">▲</i><i class="lo">▼</i><i class="hi">▲</i><i class="lo">▼</i><i class="lo">▼</i><i class="lo">▼</i></div>
+      </div>
+      <p class="lead" data-at="2" style="font-size:36px">Every 5 in a row the cards get closer in the ranking. K/D (0.8–1.35) and kills (40–2,000) get the same fair difficulty.</p>
+    </div>
+  </div>
+</section>
+
+<section class="scene" id="built">
+  <p class="kicker" data-at="0">How we built it</p>
+  <h2 data-at="0">Built in JetBrains Rider.</h2>
+  <div class="split" style="grid-template-columns: .8fr 1.2fr">
+    <div data-at="0" style="padding-top:10px">
+      <span class="chip">TypeScript</span><span class="chip">Vite</span><span class="chip">Python</span>
+      <span class="chip">SQLite</span><span class="chip">Web Audio</span><span class="chip">Vercel</span>
+      <span class="chip">Claude Code</span>
+      <p class="lead" style="font-size:34px;margin-top:30px">No framework, no game engine, no audio files: the sky, cards and sounds are CSS and synthesised Web Audio.</p>
+    </div>
+    <div class="term" data-at="1"><span class="p">$</span> npm test
+<span class="ok"> ✓</span> never deals a tie, as shown on screen
+<span class="ok"> ✓</span> never repeats a card within a run
+<span class="ok"> ✓</span> each round lasts 3-5 right answers
+<span class="ok"> ✓</span> the stat changes every round
+<span class="ok"> ✓</span> higher/lower is a coin flip, so streaks happen
+<span class="ok"> ✓</span> close calls turn up in the easy opening
+<span class="ok"> ✓</span> blocks offensive gamer tags
+<span class="dim">   …</span>
+<span class="ok"> Tests  19 passed (19)</span>
+
+<span class="p">$</span> node tools/e2e.mjs   <span class="dim"># keyboard · mouse · touch</span>
+<span class="ok"> ✓</span> full run at 1600x900 and 390x844</div>
+  </div>
+</section>
+
+<section class="scene" id="outro">
+  <div class="logo" data-at="0">Updraft</div>
+  <p class="tag" data-at="0" style="font:600 54px var(--text);margin-top:36px">Two buttons. Real stats. One more go.</p>
+  <div class="url" data-at="1">updraft-navy.vercel.app</div>
+  <p class="gh" data-at="1">github.com/Dev-angPatil/updraft</p>
+  <p class="legal" data-at="1">League of Legends stats: Leaguepedia (CC BY-SA 3.0) · VALORANT stats: vlr.gg. Updraft isn't endorsed by Riot Games and doesn't
+    reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties.
+    Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+</section>
+
+<script type="module">
+  import '@fontsource/unbounded/700.css';
+  import '@fontsource/jetbrains-mono/500.css';
+  import '@fontsource/jetbrains-mono/800.css';
+  import '@fontsource/outfit/500.css';
+  import '@fontsource/outfit/600.css';
+  const q = new URLSearchParams(location.search);
+  const scene = document.getElementById(q.get('s') || 'intro');
+  scene.classList.add('on');
+  if (q.get('bg')) document.body.classList.add(q.get('bg'));
+  window.step = (n) => {
+    for (const el of scene.querySelectorAll('[data-at]')) {
+      const until = el.dataset.until === undefined ? Infinity : Number(el.dataset.until);
+      el.classList.toggle('in', n >= Number(el.dataset.at) && n < until);
+    }
+  };
+  await document.fonts.ready;
+  requestAnimationFrame(() => window.step(0));
+  window.ready = true;
+</script>
+</body>
+</html>

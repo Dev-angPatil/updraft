@@ -14,16 +14,38 @@
 
 Esports booths need something a passer-by can understand in three seconds and finish in thirty. "Higher or lower" is that kind of game: no tutorial, two choices, one more go. Pro stats make it a fan game. Even people who know the scene get surprised ("Derke had how many kills at Champions?"), and newcomers learn who the big names are while they play. The hackathon is called "Sky's The Limit", so every right answer lifts you higher into the sky.
 
+## Methodology: how Updraft solves the booth problem
+
+A booth game has four jobs: pull people in, teach itself in seconds, finish fast so the line keeps moving,
+and leave people with something to remember the brand by. We designed for each one:
+
+| Booth problem | Our approach |
+|---|---|
+| People walk past a still screen | **Attract mode** plays real questions on its own, so the rules are visible from across the hall |
+| No time for a tutorial | **Two buttons, one question.** The first card is the tutorial. No menus. |
+| The line has to keep moving | **A clock on every question and one miss ends the run,** so runs are short. Difficulty climbs every 5, so even great players finish. |
+| People in line learn the answers | **No repeats:** cards from the last 5 runs are held back |
+| Unreliable venue Wi-Fi | **No API at runtime:** the deck is baked ahead of time, and a service worker keeps the game working offline |
+| Fans have to care | **Real tier-1 pros and real 2026 numbers,** with Cloud9 players spotlighted |
+| Something to take home | **A QR result card** saved to the player's phone, with no app or account |
+| Staff need control without a developer | **`config.json`** (prize line, clock, difficulty, idle times) and hidden operator keys, documented in the [booth kit](BOOTH.md) |
+
+We built it in small loops: decide how a player should feel, build it, test it with unit tests and a
+headless browser that plays full runs, then adjust. The details are in "How we built it" below and in the
+[AI workflow case study](AI-WORKFLOW.md).
+
 ## What it does
 
 - **Pick a game:** VALORANT on the left button, League of Legends on the right.
 - **Guess:** the left card shows a pro player or team and a real 2026 number, such as "1,978 kills in VCT 2026". Is the hidden card's number higher or lower? Every question is on a clock.
 - **Rounds:** every 3-5 right answers (random) the stat changes with a full-screen "Round 2" card. One run might go kills per map → K/D at Masters → headshot % → kills at Champions. There are 29 different stats.
-- **Climb:** every 5 in a row the two players get closer together in the ranking, the clock gets shorter and the sky moves from clear day to golden hour, dusk, night and orbit. A "5 in a row!" burst and fanfare mark each step.
+- **Climb:** every 5 in a row the two players get closer together in the ranking, the clock gets shorter and the sky moves from clear day to golden hour, dusk, night and orbit. A "5 in a row!" confetti burst and fanfare mark each step.
 - **Fair higher or lower:** the direction is a coin flip on every question, so streaks like higher, higher, higher happen and players can't just alternate.
 - **Cloud9 spotlight:** Cloud9 players and teams glow on their cards, and each round tends to open on one of them.
 - **Leaderboard and prize line:** a daily top 10 per game where players type their gamer tag (with an offensive-word filter), and a configurable prize threshold that tells the player to show the screen to booth staff.
 - **Take-home result card:** the run-over screen shows a QR code. Scanning it opens the player's card on their phone (gamer tag, streak, rank and date), ready to save as an image or share. No app, no account, no server-side storage.
+- **Attract mode:** when nobody's playing, the screen plays itself with real cards: a number, a "?" that counts up, then "Higher" or "Lower". It teaches the game to people walking past. The first button press only wakes it.
+- **Survives bad Wi-Fi:** after one visit online, a service worker keeps the whole game and its deck on the booth PC, so it keeps working through a network drop or a reboot.
 - **Plays anywhere:** booth arcade buttons (a USB encoder sends ← and →), keyboard, mouse or touch. On phones the cards stack and you can swipe. Built for 16:9 booth screens and phones.
 
 | | |
@@ -49,13 +71,19 @@ Every name and number is real. Only tier-1 play is included, so a household name
 
 ## How we built it
 
-- **JetBrains Rider** for everything: the TypeScript game, the Python data pipeline, and the SQLite database the pipeline builds (`pipeline/public.sqlite`).
-- **Game:** Vite + TypeScript, no framework and no game engine. All sound is synthesised with Web Audio, so there are no audio files to license. The sky, cards and animations are CSS.
+- **JetBrains Rider** was the IDE for the whole project:
+  - **TypeScript** editing, navigation and refactoring for the game in `game/src`.
+  - **Python** for the data pipeline in `pipeline/`.
+  - **Database tools** to open the SQLite database the pipeline builds (`pipeline/public.sqlite`) and query the numbers behind each stat.
+  - **HTTP Client:** `pipeline/sources.http` holds the Leaguepedia and vlr.gg requests the pipeline makes, so anyone can rerun them in one click and inspect a source before changing a parser.
+  - **Terminal** for the tests, the headless-browser run-through and the deploy.
+- **Game:** Vite + TypeScript, no framework and no game engine. All sound is synthesised with Web Audio, so there are no audio files to license. The sky, cards and animations are CSS, with a small canvas particle layer for confetti and sparks.
 - **Dealer** (`game/src/dealer.ts`): picks each pair by **distance in the stat's ranking**, not by the ratio of the numbers. Ratios break on tightly bunched stats like K/D (0.8 to 1.35), but rank distance means the same in every stat. It flips a coin for the direction first, avoids ties as shown on screen, never repeats a card in a run, and avoids cards from the last few booth runs so people in line can't memorise answers.
 - **Pipeline** (`pipeline/public_data.py`, Python standard library only): downloads politely (spaced requests, cached responses), loads everything into SQLite and turns SQL aggregates into cards. A validator checks every deck before it ships.
-- **Tests:** 19 Vitest tests cover the dealer (no ties, no repeats, 3-5 answer rounds, a stat change every round, a fair coin flip with real streaks, early close calls, the difficulty curve) and the gamer-tag filter. A headless-Chromium script plays complete runs by keyboard, mouse and touch, at desktop and phone sizes.
+- **Tests:** 21 Vitest tests cover the dealer (no ties, no repeats, 3-5 answer rounds, a stat change every round, a fair coin flip with real streaks, early close calls, the difficulty curve) the attract-mode pairs and the gamer-tag filter. A headless-Chromium script plays complete runs by keyboard, mouse and touch, at desktop and phone sizes.
 - **Deploy:** a static site on Vercel. `config.json` tunes the event without code changes: clock, difficulty bands, round length, prize line and idle reset.
-- **AI assistance:** built with Claude Code as an AI pair-programmer.
+- **AI assistance:** built with an AI coding agent as a pair-programmer, guided by project rules in `.junie/guidelines.md`. The full story, with what worked and what didn't, is in [AI-WORKFLOW.md](AI-WORKFLOW.md).
+- **Booth kit:** parts list, offline setup, prize tips and a day-of checklist in [BOOTH.md](BOOTH.md).
 
 ## Challenges
 
@@ -69,7 +97,7 @@ Every name and number is real. Only tier-1 play is included, so a household name
 - The whole game is two buttons. There's no tutorial, because the first card is the tutorial.
 - Real stats from 497 tier-1 pros across both games, with a Cloud9 spotlight.
 - A take-home result card without accounts or a backend.
-- It works offline at the booth and looks right on a 16:9 TV and on a phone.
+- It keeps working offline at the booth, plays itself when idle, and looks right on a 16:9 TV and on a phone.
 
 ## What we learned
 
@@ -89,20 +117,11 @@ TypeScript · Vite · Python · SQLite · Web Audio · Vercel · JetBrains Rider
 
 ---
 
-## Video script (3 minutes or less)
+## Video (3 minutes or less)
 
-| Time | Show | Say |
-|---|---|---|
-| 0:00 | A full run at the booth screen, buttons in shot | "This is Updraft: higher or lower on real pro stats, with just two buttons." |
-| 0:20 | Title screen, press left | "Pick VALORANT or League. Every card is a real 2026 tier-1 pro." |
-| 0:35 | A few answers, then the round-change card | "Every few answers the stat changes. Kills per map, K/D at Masters, headshot percentage, kills at Champions." |
-| 0:55 | Streak 5 burst, sky turning golden | "Every five in a row it gets harder: closer numbers, shorter clock, higher sky." |
-| 1:10 | A Cloud9 card glowing | "Cloud9 players get the spotlight." |
-| 1:20 | Miss, run over, type a gamer tag | "One miss ends the run. Top 10 today? Type your tag." |
-| 1:35 | Scan the QR with a phone, show the result card and Save image | "Scan to take your result card home and share it." |
-| 1:55 | Pipeline: terminal running `public_data.py`, the SQLite tables, `cards.json` | "The deck is built ahead of time from Leaguepedia and vlr.gg: tier-1 only, mostly per-game stats, so comparisons are fair." |
-| 2:20 | `dealer.ts` and the tests passing | "The dealer flips a coin for the direction and measures difficulty by ranking, so it never just alternates." |
-| 2:40 | Phone play, then the booth again | "It runs offline at the booth, and on any phone. That's Updraft." |
+The demo video is generated from the real game, with a trailer-style cold open, the game's own sound and
+subtitles. The narration script, timings and how to record and mix the voice are in [VIDEO.md](VIDEO.md).
+
 
 ---
 

@@ -6,6 +6,7 @@
   "seconds": [8, 7, 6, 5, 4],
   "prizeLine": 12,
   "idleSeconds": 20,
+  "attractSeconds": 25,
   "recentRunsNoRepeat": 5,
   "minCardsPerStat": 8,
   "c9AnchorChance": 0.6,
