@@ -8,7 +8,7 @@ Pick VALORANT or League of Legends. You see a player or team and their number, t
 - **Two buttons play the game:** pick a game, then Higher or Lower.
 - **Rounds:** the stat changes every 3-5 right answers (random), with a full-screen "Round N" card, so a run might go kills per map → K/D at Masters → headshot % → kills at Champions.
 - **Fair higher or lower:** each question flips a coin for the direction, so streaks like higher, higher, higher happen and the answers never just alternate.
-- **Climbing difficulty:** every 5 right answers the two players sit closer together in the stat's ranking, the clock gets shorter, the sky changes (Clear, Golden, Dusk, Night, Orbit) and a "5 in a row!" burst plays. About 1 question in 5 is a surprise close call, even early on.
+- **Climbing difficulty:** every 5 right answers the two players sit closer together in the stat's ranking, the clock gets shorter, the sky changes (Clear, Golden, Dusk, Night, Orbit) and a "5 in a row!" burst of confetti plays. About 1 question in 5 is a surprise close call, even early on.
 - **Result cards:** the run-over screen shows a QR code. Scanning it opens the player's card on their phone (gamer tag, streak, rank), ready to save as an image or share.
 - **Cloud9 cards glow**, so the home team stands out.
 - **Booth-ready:** a self-playing attract mode when nobody's playing, a daily top-10 board where players type their gamer tag, a prize line, and no repeat questions across recent runs.
@@ -114,8 +114,9 @@ game/                 Vite + TypeScript, no framework, no engine
   src/dealer.ts       picks pairs: rounds, difficulty gaps, no ties, no repeats
   src/board.ts        daily leaderboard and recent-run memory (localStorage)
   src/share.ts        result cards: link, QR code and shareable PNG
-  src/audio.ts        all sounds synthesised with Web Audio (no audio files)
-  src/style.css       the sky stages, cards and layouts for 16:9 and phones
+  src/audio.ts        all sounds synthesised with Web Audio (no audio files), through a small reverb + compressor bus
+  src/fx.ts           canvas particles: milestone confetti, answer sparks, miss shards
+  src/style.css       the sky stages, drifting cloud layers, card motion and layouts for 16:9 and phones
   public/sw.js        offline cache for the booth
   tools/e2e.mjs       headless browser run-through
   tools/video/        records and cuts the demo video from the real game

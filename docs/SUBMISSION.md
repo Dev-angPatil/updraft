@@ -39,7 +39,7 @@ headless browser that plays full runs, then adjust. The details are in "How we b
 - **Pick a game:** VALORANT on the left button, League of Legends on the right.
 - **Guess:** the left card shows a pro player or team and a real 2026 number, such as "1,978 kills in VCT 2026". Is the hidden card's number higher or lower? Every question is on a clock.
 - **Rounds:** every 3-5 right answers (random) the stat changes with a full-screen "Round 2" card. One run might go kills per map → K/D at Masters → headshot % → kills at Champions. There are 29 different stats.
-- **Climb:** every 5 in a row the two players get closer together in the ranking, the clock gets shorter and the sky moves from clear day to golden hour, dusk, night and orbit. A "5 in a row!" burst and fanfare mark each step.
+- **Climb:** every 5 in a row the two players get closer together in the ranking, the clock gets shorter and the sky moves from clear day to golden hour, dusk, night and orbit. A "5 in a row!" confetti burst and fanfare mark each step.
 - **Fair higher or lower:** the direction is a coin flip on every question, so streaks like higher, higher, higher happen and players can't just alternate.
 - **Cloud9 spotlight:** Cloud9 players and teams glow on their cards, and each round tends to open on one of them.
 - **Leaderboard and prize line:** a daily top 10 per game where players type their gamer tag (with an offensive-word filter), and a configurable prize threshold that tells the player to show the screen to booth staff.
@@ -77,7 +77,7 @@ Every name and number is real. Only tier-1 play is included, so a household name
   - **Database tools** to open the SQLite database the pipeline builds (`pipeline/public.sqlite`) and query the numbers behind each stat.
   - **HTTP Client:** `pipeline/sources.http` holds the Leaguepedia and vlr.gg requests the pipeline makes, so anyone can rerun them in one click and inspect a source before changing a parser.
   - **Terminal** for the tests, the headless-browser run-through and the deploy.
-- **Game:** Vite + TypeScript, no framework and no game engine. All sound is synthesised with Web Audio, so there are no audio files to license. The sky, cards and animations are CSS.
+- **Game:** Vite + TypeScript, no framework and no game engine. All sound is synthesised with Web Audio, so there are no audio files to license. The sky, cards and animations are CSS, with a small canvas particle layer for confetti and sparks.
 - **Dealer** (`game/src/dealer.ts`): picks each pair by **distance in the stat's ranking**, not by the ratio of the numbers. Ratios break on tightly bunched stats like K/D (0.8 to 1.35), but rank distance means the same in every stat. It flips a coin for the direction first, avoids ties as shown on screen, never repeats a card in a run, and avoids cards from the last few booth runs so people in line can't memorise answers.
 - **Pipeline** (`pipeline/public_data.py`, Python standard library only): downloads politely (spaced requests, cached responses), loads everything into SQLite and turns SQL aggregates into cards. A validator checks every deck before it ships.
 - **Tests:** 21 Vitest tests cover the dealer (no ties, no repeats, 3-5 answer rounds, a stat change every round, a fair coin flip with real streaks, early close calls, the difficulty curve) the attract-mode pairs and the gamer-tag filter. A headless-Chromium script plays complete runs by keyboard, mouse and touch, at desktop and phone sizes.

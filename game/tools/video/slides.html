@@ -12,21 +12,29 @@
   }
   * { box-sizing: border-box; margin: 0; }
   html, body { width: 1920px; height: 1080px; overflow: hidden; }
-  body { font-family: var(--text); color: #fff; background: linear-gradient(#3fa9f5, #c4e9ff); position: relative; }
-  body.night { background: linear-gradient(#0a1433, #1f3a7a); }
-  body.dusk { background: linear-gradient(#2e3a8c, #f4845f); }
+  /* The same three-stop sky, horizon glow and grain as the game (src/style.css). */
+  body { font-family: var(--text); color: #fff; background: linear-gradient(#2f8ff0, #6cc0ff 55%, #d6f0ff); position: relative;
+         -webkit-font-smoothing: antialiased; --glow: rgb(255 255 255 / .55); }
+  body.night { background: linear-gradient(#060d28, #12235a 55%, #2a4a8e); --glow: rgb(90 140 255 / .3); }
+  body.dusk { background: linear-gradient(#1f2a78, #84509c 55%, #f6926a); --glow: rgb(255 130 100 / .6); }
+  body::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+                 background: radial-gradient(1700px 600px at 50% 112%, var(--glow), transparent 70%); }
+  body::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .07; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
   .scene { position: absolute; inset: 0; display: none; padding: 110px 140px; }
   .scene.on { display: block; }
-  [data-at] { opacity: 0; transform: translateY(28px); transition: opacity .6s, transform .6s cubic-bezier(.2, .8, .2, 1); }
+  [data-at] { opacity: 0; transform: translateY(36px) scale(.98); filter: blur(6px);
+              transition: opacity .7s, transform .8s cubic-bezier(.16, 1, .3, 1), filter .6s; }
+  [data-at].in { filter: none; }
   [data-at].in { opacity: 1; transform: none; }
-  .cloud { position: absolute; fill: #fff; animation: drift 9s ease-in-out infinite alternate; }
+  .cloud { position: absolute; fill: url(#cg); animation: drift 9s ease-in-out infinite alternate; }
   @keyframes drift { to { transform: translateX(60px); } }
-  .logo { font: 700 210px/1 var(--display); text-shadow: 0 14px 0 rgb(11 27 46 / .14); letter-spacing: -4px; }
+  .logo { font: 700 210px/1 var(--display); text-shadow: 0 14px 0 rgb(11 27 46 / .14), 0 0 90px rgb(255 255 255 / .35); letter-spacing: -4px; }
   h2 { font: 700 76px/1.1 var(--display); text-shadow: 0 8px 0 rgb(11 27 46 / .14); }
   .kicker { font: 600 30px var(--text); letter-spacing: 6px; text-transform: uppercase; opacity: .9; margin-bottom: 26px; }
   .lead { font: 500 46px/1.35 var(--text); max-width: 1500px; }
-  .chip { display: inline-block; font: 600 30px var(--text); background: #fff; color: var(--ink); padding: 12px 26px;
-          border-radius: 999px; margin: 0 14px 14px 0; box-shadow: 0 6px 0 rgb(11 27 46 / .14); }
+  .chip { display: inline-block; font: 600 30px var(--text); background: linear-gradient(#fff, #eef6fd); color: var(--ink); padding: 12px 26px;
+          border-radius: 999px; margin: 0 14px 14px 0; box-shadow: 0 6px 0 rgb(11 27 46 / .14), 0 16px 30px -12px rgb(11 27 46 / .35); }
   .chip.c9 { background: var(--acc); color: #fff; }
   .num { font-family: var(--num); font-weight: 800; }
 
@@ -36,8 +44,8 @@
   #intro .tag { font: 600 54px var(--text); margin-top: 40px; text-shadow: 0 3px 0 rgb(11 27 46 / .25), 0 0 30px rgb(11 27 46 / .25); }
   .lead, .event, .kicker { text-shadow: 0 2px 12px rgb(11 27 46 / .25); }
   #intro .keys { display: flex; gap: 60px; justify-content: center; margin-top: 70px; }
-  #intro .key { width: 330px; padding: 30px; border-radius: 34px; background: #fff; color: var(--ink);
-                font: 700 40px var(--display); box-shadow: 0 14px 0 rgb(11 27 46 / .18); }
+  #intro .key { width: 330px; padding: 30px; border-radius: 34px; background: linear-gradient(#fff 55%, #f1f7fd); color: var(--ink);
+                font: 700 40px var(--display); box-shadow: inset 0 3px 0 #fff, 0 14px 0 rgb(11 27 46 / .18), 0 40px 70px -30px rgb(11 27 46 / .45); }
   #intro .key small { display: block; font: 600 26px var(--text); color: var(--mute); margin-top: 8px; }
   #intro .event { position: absolute; left: 0; right: 0; top: 56px; font: 600 28px var(--text); opacity: .95; }
 
@@ -53,8 +61,8 @@
 
   /* pipeline */
   .flow { display: flex; align-items: stretch; gap: 0; margin-top: 70px; }
-  .box { flex: 1; background: #fff; color: var(--ink); border-radius: 30px; padding: 34px 34px 30px;
-         box-shadow: 0 12px 0 rgb(11 27 46 / .16); }
+  .box { flex: 1; background: linear-gradient(#fff 55%, #f1f7fd); color: var(--ink); border-radius: 30px; padding: 34px 34px 30px;
+         box-shadow: inset 0 3px 0 #fff, 0 12px 0 rgb(11 27 46 / .16), 0 40px 70px -30px rgb(11 27 46 / .45); }
   .box b { display: block; font: 700 34px var(--display); margin-bottom: 14px; }
   .box p { font: 500 27px/1.4 var(--text); color: var(--mute); }
   .box .big { font: 800 58px var(--num); color: var(--acc-ink); margin: 6px 0 4px; }
@@ -90,6 +98,8 @@
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
+  <stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#d9ebfb"/></linearGradient></defs></svg>
 <svg class="cloud" viewBox="0 0 120 60" style="left:60px;top:70px;width:360px;opacity:.55"><path d="M22 52a15 15 0 0 1 1-30 22 22 0 0 1 41-9 18 18 0 0 1 31 9 15 15 0 0 1 5 30z"/></svg>
 <svg class="cloud" viewBox="0 0 120 60" style="right:80px;bottom:60px;width:300px;opacity:.45;animation-duration:12s"><path d="M22 52a15 15 0 0 1 1-30 22 22 0 0 1 41-9 18 18 0 0 1 31 9 15 15 0 0 1 5 30z"/></svg>
 
